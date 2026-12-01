@@ -49,8 +49,8 @@ environment_variable \
 unit_podman_image gongt/acme
 environment_variable_array DOMAINS "${DOMAINS[@]}"
 
-unit_body Restart no
-unit_podman_image_pull never
+# unit_body Restart no
+# unit_podman_image_pull never
 
 network_use_auto
 systemd_slice_type normal
