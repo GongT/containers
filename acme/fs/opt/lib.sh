@@ -19,15 +19,6 @@ if [[ ${SMTP_TO+found} == found ]] && [[ $SMTP_TO ]]; then
 	export SMTP_BIN='/usr/bin/python3'
 fi
 
-function info() {
-	echo "$@" >&2
-}
-
-function die() {
-	info "$@"
-	exit 233
-}
-
 function logfile_name() {
 	local -r KIND=$1
 	echo "/log/$STIME.$KIND.log"
@@ -85,24 +76,17 @@ function create_nginx_config() {
 	NGX_CFG
 }
 
-function create_nginx_lagacy_load() {
-	local DOMAIN=$1
-	if [[ $DOMAIN == '*.'* ]]; then
-		DOMAIN=${DOMAIN:2}
-	fi
-
-	mkdir -p "/etc/ACME/nginx"
-	local CFG="/etc/ACME/nginx/load.conf"
-	info "创建nginx配置文件: $CFG"
-	echo "include \"/etc/ACME/nginx/${DOMAIN}.conf\";" >"$CFG"
-}
-
 function try_nslookup() {
 	local HOST=$1
-	echo "尝试解析dns: $HOST" >&2
+	echo "[dns] 尝试解析dns: $HOST" >&2
 	while ! nslookup "$HOST" >/dev/null; do
-		echo "失败." >&2
+		echo "[dns] 失败." >&2
 		sleep 5
 	done
-	echo "成功." >&2
+	echo "[dns] 成功." >&2
+}
+
+function acme() {
+	echo -e "\x1B[2m>> acme.sh $*\x1B[0m" >&2
+	/usr/local/bin/acme "$@"
 }

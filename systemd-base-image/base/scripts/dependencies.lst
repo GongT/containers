@@ -1,6 +1,7 @@
 systemd
 systemd-networkd
 systemd-resolved
+dbus-broker
 less
 curl
 tar

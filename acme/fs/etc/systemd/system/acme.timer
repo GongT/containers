@@ -1,0 +1,11 @@
+[Unit]
+Description=ACME 自动更新定时器
+Requires=prepare.service
+After=prepare.service
+
+[Install]
+WantedBy=timers.target
+
+[Timer]
+OnCalendar=hourly
+Persistent=true

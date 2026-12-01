@@ -1,22 +1,21 @@
 #!/usr/bin/env bash
-
 set -Eeuo pipefail
+shopt -s inherit_errexit extglob nullglob globstar lastpipe shift_verbose
 
-echo "acme 容器启动: $*"
-
+echo "acme准备环节"
 # shellcheck source=./lib.sh
 source /opt/lib.sh
 
-function acme() {
-	echo -e "\x1B[2m>> acme.sh $*\x1B[0m" >&2
-	/bin/acme "$@"
-}
+# shellcheck source=/dev/null
+source /entrypoint/library/builder-shared-functions.sh
 
-chmod a+x /opt/curl
-
-if [[ $# -eq 0 ]]; then
-	die "缺少 ...domain 参数"
+declare -a DOMAINS=()
+deserialize_variable_array DOMAINS
+if [[ ${#DOMAINS[@]} -eq 0 ]]; then
+	die "缺少DOMAINS变量"
 fi
+
+info "准备处理${#DOMAINS[@]}个域名: ${DOMAINS[*]}"
 
 ## prepare acme.sh config
 info "创建配置文件..."
@@ -37,26 +36,17 @@ if [[ ${SMTP_TO+found} == found ]] && [[ $SMTP_TO ]]; then
 		NOTIFY_LEVEL='2'
 		NOTIFY_HOOK='smtp'
 	EOF
-fi
-
-echo "options timeout:99" >>/etc/resolv.conf
-
-if [[ ${1} == shell ]]; then
-	echo "启动 shell..."
-	exec /usr/bin/bash --login -i
-fi
-if [[ ${1} == bash ]]; then
-	echo "启动 bash..."
-	exec "$@"
+else
+	info_warn "未配置 SMTP_TO，邮件通知将被禁用"
 fi
 
 case "$DNS_SERVER" in
 cf)
-	info "检查 DNS 是否可用: api.cloudflare.com"
+	info "检查 DDNS服务器 是否可用: api.cloudflare.com"
 	try_nslookup api.cloudflare.com
 	;;
 *)
-	die "不兼容的DNS服务器 ${DNS_SERVER}"
+	die "不兼容的DDNS服务器 ${DNS_SERVER}"
 	;;
 esac
 
@@ -64,13 +54,13 @@ case "$SERVER" in
 letsencrypt)
 	info "向 letsencrypt 注册账户"
 	try_nslookup prod.api.letsencrypt.org
-	acme --update-account --server letsencrypt \
-		|| acme --register-account --server letsencrypt
+	acme --update-account --server letsencrypt ||
+		acme --register-account --server letsencrypt
 	;;
 zerossl)
 	info "向 zerossl 注册账户"
-	acme --update-account --server zerossl \
-		|| acme --register-account --server zerossl \
+	acme --update-account --server zerossl ||
+		acme --register-account --server zerossl \
 			--eab-kid "$EABID" \
 			--eab-hmac-key "$EABKEY"
 	;;
@@ -81,11 +71,11 @@ esac
 
 export TEMP_DISABLE_RELOAD=1
 
-create_nginx_lagacy_load "$1"
-for DOMAIN; do
+for DOMAIN in "${DOMAINS[@]}"; do
 	reset_args
 
 	if [[ $DOMAIN == *:* ]]; then
+		# dns分离模式，格式为 目标域名:验证域名
 		AUTH_DOMAIN=${DOMAIN#*:}
 		TARGET_DOMAIN=${DOMAIN%:*}
 	else
@@ -102,14 +92,6 @@ for DOMAIN; do
 	fi
 done
 
+info_success "准备完成，即将启动证书续期"
 export TEMP_DISABLE_RELOAD=
 acme --renew-all || die "初始续期失败"
-
-echo 'Ok, everything works well.'
-echo -e '\n\n'
-
-trap 'echo "收到 SIGINT 信号, 退出！"; exit' INT
-while sleep 1d; do
-	info "唤醒acme"
-	acme --renew-all || true
-done

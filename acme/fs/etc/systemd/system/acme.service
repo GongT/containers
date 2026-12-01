@@ -1,0 +1,10 @@
+[Unit]
+Description=ACME 自动更新
+CollectMode=inactive-or-failed
+Requires=acme.timer
+
+[Service]
+Type=oneshot
+RemainAfterExit=no
+ExecStart=/usr/local/bin/acme --renew-all
+Restart=no

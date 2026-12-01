@@ -1,0 +1,13 @@
+[Unit]
+Description=准备ACME所需环境
+After=network.target
+Requires=network.target
+
+[Install]
+WantedBy=basic.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/bash /opt/prepare.sh
+Restart=no
